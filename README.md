@@ -197,3 +197,17 @@ e plano em
 ## Licença
 
 MIT — ver `LICENSE`.
+
+## Instalação (Arch Linux / CachyOS)
+
+Pacotes oficiais: https://github.com/alvarossantos/zapshell-app/releases
+
+```bash
+sha256sum -c SHA256SUMS
+sudo pacman -U ./zapshell-<versão>-<pkgrel>-x86_64.pkg.tar.zst
+```
+
+Atualização: baixe a nova versão e repita `pacman -U` (o pacman substitui a
+anterior). Remoção: `sudo pacman -Rns zapshell`. Rollback: instale o pacote
+anterior baixado (o pacman não rebaixa automaticamente). O `sudo` acima é
+instrução ao usuário final.
