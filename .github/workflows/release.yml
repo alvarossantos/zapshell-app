@@ -1,0 +1,90 @@
+# ZapShell — distribuição de pacote Arch (workflow_dispatch; automação por tags só após validação)
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: "Commit estável a empacotar (SHA completo da main)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    container:
+      image: archlinux:base-devel # TODO: fixar por digest real na primeira execução validada (não inventar digest)
+    steps:
+      - name: Preparar usuário de build (não root)
+        run: |
+          pacman -Syu --noconfirm
+          pacman -S --noconfirm --needed git namcap zstd
+          useradd -m builder
+          printf 'builder ALL=(ALL) NOPASSWD: ALL\n' > /etc/sudoers.d/builder
+      - name: Checkout (commit fixado)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.commit }}
+          fetch-depth: 0
+      - name: makepkg + CTest (check()) com flags genéricas x86-64
+        run: |
+          chown -R builder:builder .
+          sudo -u builder makepkg --config packaging/makepkg-dist.conf --force
+        working-directory: packaging
+      - name: namcap (PKGBUILD e pacote)
+        run: |
+          namcap packaging/PKGBUILD
+          namcap packaging/zapshell-0.1.0-1-x86_64.pkg.tar.zst
+      - name: Inspeção do conteúdo e segurança
+        run: |
+          tar -tf packaging/zapshell-0.1.0-1-x86_64.pkg.tar.zst
+          ! tar -tf packaging/zapshell-0.1.0-1-x86_64.pkg.tar.zst | grep -qiE 'whatsapp|/home/|token|secret|cookie|cache'
+      - name: SHA256SUMS
+        run: |
+          cd packaging
+          sha256sum zapshell-0.1.0-1-x86_64.pkg.tar.zst PKGBUILD .SRCINFO > SHA256SUMS
+          cat SHA256SUMS
+      - name: Upload de artefatos (build → publish)
+        uses: actions/upload-artifact@v4
+        with:
+          name: zapshell-0.1.0-1
+          path: |
+            packaging/zapshell-0.1.0-1-x86_64.pkg.tar.zst
+            packaging/SHA256SUMS
+            packaging/.SRCINFO
+          if-no-files-found: error
+
+  publish-draft:
+    needs: build-test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # somente este job publica; sempre em draft
+    steps:
+      - name: Download dos artefatos
+        uses: actions/download-artifact@v4
+        with:
+          name: zapshell-0.1.0-1
+      - name: Recusar sobrescrita de release/assets existentes
+        run: |
+          if gh release view v0.1.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release v0.1.0 já existe — recusando sobrescrita" >&2
+            exit 1
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Criar Release DRAFT
+        run: |
+          gh release create v0.1.0 --draft --target "${{ inputs.commit }}" \
+            --title "ZapShell v0.1.0" \
+            --notes-file docs/RELEASE-NOTES-v0.1.0.md \
+            --repo "$GITHUB_REPOSITORY"
+          gh release upload v0.1.0 \
+            zapshell-0.1.0-1-x86_64.pkg.tar.zst SHA256SUMS .SRCINFO \
+            --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}

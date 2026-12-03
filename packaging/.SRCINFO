@@ -1,0 +1,18 @@
+pkgbase = zapshell
+	pkgdesc = Cliente nativo do WhatsApp Web em Qt6 WebEngine, com tray, notificacoes e backup
+	pkgver = 0.1.0
+	pkgrel = 1
+	url = https://github.com/alvarossantos/zapshell-app
+	arch = x86_64
+	license = MIT
+	makedepends = cmake
+	depends = glibc
+	depends = gcc-libs
+	depends = qt6-base
+	depends = qt6-webengine>=6.10
+	depends = qt6-webchannel
+	depends = hicolor-icon-theme
+	source = zapshell-app-924da58b6fabadea5051b1ef6d4619fd7fbfda30.tar.gz::https://github.com/alvarossantos/zapshell-app/archive/924da58b6fabadea5051b1ef6d4619fd7fbfda30.tar.gz
+	sha256sums = 41ae323a22e97476ad6f1292b4d59028a6373e40d6ea4646a3bcf33a1a47ca4c
+
+pkgname = zapshell
